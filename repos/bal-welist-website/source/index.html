@@ -314,6 +314,7 @@ footer a{color:var(--accent);text-decoration:none}
   </header>
 
   <main class="wrap">
+    <div class="upd-note" role="note" style="margin:18px 0 0;padding:12px 16px;border:1px solid #f0d58a;background:#fff8e1;color:#6b5200;border-radius:10px;font-size:14px"><strong>This page is being updated.</strong> Text shown <s>struck through</s> no longer matches how the service works and will be rewritten soon.</div>
 
     <div class="controls">
       <div class="seg" id="chainSeg" role="group" aria-label="Chain">
@@ -338,7 +339,7 @@ footer a{color:var(--accent);text-decoration:none}
     </div>
 
     <p class="freshness-note">
-      <strong>Fee/description/version</strong> refresh about once a day (timing varies). <strong>Deposits</strong> are credited instantly after 3 confirmations (~30 min).
+      <s><strong>Fee/description/version</strong> refresh about once a day (timing varies).</s> <strong>Deposits</strong> are credited instantly after 3 confirmations (~30 min).
     </p>
 
     <div class="table-card">
@@ -369,7 +370,7 @@ footer a{color:var(--accent);text-decoration:none}
 
     <section class="intro-card">
       <h2>Will Executor Server List</h2>
-      <p>This page displays all Will Executor servers that manage the inheritance processing for the Bitcoin After Life plugin on Electrum. Will Executors operate in a competitive environment, racing to broadcast inheritance transactions to network nodes and earn the associated transaction fees.</p>
+      <p>This page displays all Will Executor servers that manage the inheritance processing for the Bitcoin After Life plugin on Electrum. <s>Will Executors operate in a competitive environment, racing to broadcast inheritance transactions to network nodes and earn the associated transaction fees.</s></p>
     </section>
 
     <div class="panel panel-ranking">
@@ -379,7 +380,7 @@ footer a{color:var(--accent);text-decoration:none}
       <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px"><span style="color:var(--muted)">Listing period</span><b><span id="thr-cycle">365</span> days</b></div>
       <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px"><span style="color:var(--muted)">Renewal</span><b>automatic from your credit</b></div>
       <div style="display:flex;justify-content:space-between;padding:8px 0;font-size:13px"><span style="color:var(--muted)">Plugin integration</span><b>automatic</b></div>
-      <p class="lead" style="margin:16px 0 0">Paying more moves your server up: the total deposited counts first and never decays, and the amount donated counts second. Points are the third criterion and the base fee only breaks ties. <a href="/terms.html#faq" style="color:var(--accent);text-decoration:none;font-weight:600">Details in the Terms &rarr;</a></p>
+      <p class="lead" style="margin:16px 0 0">Paying more moves your server up: the total deposited counts first and never decays, and the amount donated counts second. Points are the third criterion and the base fee only breaks ties. <a href="/terms.html" style="color:var(--accent);text-decoration:none;font-weight:600">Details in the Terms &rarr;</a></p>
       <p class="lead" style="margin:14px 0 0;font-size:13px">The fee column shows the <strong>base fee</strong> each executor advertises. Executors may also publish a <strong>daily fee</strong>: the minimum they charge is the higher of the base fee and the daily fee multiplied by the remaining days of the inheritance. The base fee is the last tie-breaker in the order; the daily fee does not affect it. <a href="/terms.html#fees" style="color:var(--accent);text-decoration:none;font-weight:600">Who charges what? &rarr;</a></p>
     </div>
 

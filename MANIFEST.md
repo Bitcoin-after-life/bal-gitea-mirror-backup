@@ -2,7 +2,7 @@
 
 Source: `https://bitcoin-after.life/gitea/bitcoinafterlife`
 
-Last run (UTC): `2026-11-22 11:13:44`
+Last run (UTC): `2026-11-29 11:50:07`
 
 | Repository | Default branch | Last commit | Date |
 |---|---|---|---|
@@ -11,5 +11,5 @@ Last run (UTC): `2026-11-22 11:13:44`
 | `bal-pusher` | `main` | f7ccc29 release: bal-pusher-0.1.0 | 2025-04-21 21:47:48 -0400 |
 | `bal_plugin_manual_v0.1.0` | `main` | b7418f9 old email | 2025-04-14 11:28:45 -0400 |
 | `bal-website` | `main` | 672cacb Home: static Will-Executors drawing | 2026-11-06 19:51:48 +0100 |
-| `bal-welist-website` | `main` | b3238c8 style(site): drop the "How to get listed" hero butto | 2026-11-17 22:19:21 -0400 |
+| `bal-welist-website` | `main` | b082669 feat(weinfo): show Owner Area only when a password i | 2026-11-27 22:09:30 -0400 |
 | `bal-docs` | `main` | 8de453c Upload files to "docs/user-guide" | 2026-10-05 16:42:32 +0000 |

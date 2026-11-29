@@ -10,11 +10,13 @@
 <script src="/bal.js"></script>
 <!--
   Server detail page, restyled 2026-11-06 in the look of index.html (same colour
-  variables and type). Deliberately light: inline CSS only, no new script
-  (qrcode.min.js was loaded and never used, so it is gone). The data flow is
-  unchanged: fetchDataAndPopulateTable (bal.js) reads /weinfodata/<chain>/<id>
-  with ?page/?limit and draws the prev/next links into #paginator; the payment
-  banner polls the same endpoint until the deposit is credited.
+  variables and type). Deliberately light: inline CSS and inline JS only, no
+  new script file (qrcode.min.js was loaded and never used, so it is gone). The
+  data flow is unchanged: fetchDataAndPopulateTable (bal.js) reads
+  /weinfodata/<chain>/<id> with ?page/?limit and draws the prev/next links into
+  #paginator; the payment banner polls the same endpoint until the deposit is
+  credited. The Owner button is separate from that public poller: it posts the
+  operator's password to /payment and renders into #owner-result only.
 -->
 <style>
 :root{
@@ -60,6 +62,28 @@ main{padding:28px 0 40px}
 .badge.bad::before{content:"";width:8px;height:8px;border-radius:50%;background:#b42318}
 
 #wepayment{display:none;margin:16px 0 0;padding:10px 14px;border-radius:8px;font-weight:600;font-size:14px}
+
+.owner{margin-top:16px}
+.owner[hidden]{display:none}
+.owner-btn{font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border-radius:8px;border:1px solid var(--line-strong);
+  background:var(--panel);color:var(--accent);cursor:pointer}
+.owner-btn:hover{border-color:var(--accent)}
+.owner-dialog{margin-top:10px;padding:14px;border:1px solid var(--line-strong);border-radius:8px;background:var(--bg);
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.owner-dialog label{font-size:13px;color:var(--muted)}
+.owner-dialog input{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line-strong);border-radius:6px;
+  min-width:220px;flex:1 1 260px}
+.owner-actions{display:flex;gap:8px}
+.owner-actions button{font:inherit;font-size:13px;padding:8px 12px;border-radius:6px;border:1px solid var(--line-strong);
+  background:var(--panel);color:var(--ink);cursor:pointer}
+.owner-actions button:first-child{border-color:var(--accent);color:var(--accent);font-weight:600}
+.owner-actions button:disabled{opacity:.55;cursor:default}
+.owner-result{margin-top:12px;padding:12px 14px;border-radius:8px;font-size:13px;border:1px solid var(--line);background:var(--bg)}
+.owner-result dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
+.owner-result dt{color:var(--muted)}
+.owner-result dd{margin:0;font-family:var(--mono);word-break:break-all}
+.owner-result.error{color:#b42318;background:#fdecec;border-color:#f5c2c0}
+.owner-dialog[hidden],.owner-result[hidden]{display:none}
 
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:20px;margin-top:20px}
 .sec-title{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 12px}
@@ -136,6 +160,19 @@ footer a{color:var(--accent);text-decoration:none}
         <span class="badge" id="westatus-badge"><span id="westatus">&nbsp;</span></span>
       </div>
       <div id="wepayment"></div>
+      <div class="owner" id="owner-area" hidden>
+        <button type="button" class="owner-btn" id="owner-open">Owner Area</button>
+        <div class="owner-dialog" id="owner-dialog" hidden>
+          <label for="owner-password">Executor password</label>
+          <input type="password" id="owner-password" autocomplete="current-password" spellcheck="false"
+                 placeholder="Password set on this executor">
+          <div class="owner-actions">
+            <button type="button" id="owner-submit">Show</button>
+            <button type="button" id="owner-cancel">Cancel</button>
+          </div>
+        </div>
+        <div class="owner-result" id="owner-result" hidden></div>
+      </div>
     </section>
 
     <div class="grid2">
@@ -215,6 +252,9 @@ footer a{color:var(--accent);text-decoration:none}
       // Price of one listing period, from `/api/info`; 0 until it is known, which
       // makes the expiry card avoid promising a continuation it cannot verify.
       let minPeriod = 0;
+      // Identity of the loaded executor, reused by the Owner password request so
+      // it does not have to parse the path or guess a canonical URL.
+      let weUrl = '', weChain = '';
 
       const fmt = n => (n != null ? Number(n).toLocaleString('en-US') : '—');
       const pad = n => String(n).padStart(2, '0');
@@ -315,6 +355,12 @@ footer a{color:var(--accent);text-decoration:none}
         const chain = path[1];
         const cdate=new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
         fetchDataAndPopulateTable('/weinfodata/'+chain+"/"+we_id, new URLSearchParams(),(data) => {
+          weUrl = data.url || '';
+          weChain = data.chain || chain;
+          // The server reports only a boolean, never the stored hash. Without a
+          // password there is nothing the Owner Area can authenticate, so keep
+          // the whole section hidden.
+          document.getElementById('owner-area').hidden = !data.password_set;
           document.getElementById('wename').textContent    = data.url || '—';
           document.title = (data.url || 'Server') + ' — Will Executor';
           document.getElementById('wechain').textContent   = data.chain || chain;
@@ -390,6 +436,138 @@ footer a{color:var(--accent);text-decoration:none}
           };
         },{elementName:"download",fileName:"weinfo_"+cdate+".json",linkText:"download"})
       }
+
+      // Owner payment info. The operator proves ownership with the executor's
+      // password instead of a signing key, so /payment needs no PoW and no key.
+      // Everything below renders into #owner-result and never touches the public
+      // 30-second payment banner above. Dynamic values use textContent, so no
+      // HTML from the response is ever interpreted.
+      const ownerDialog = document.getElementById('owner-dialog');
+      const ownerResult = document.getElementById('owner-result');
+      const ownerPassword = document.getElementById('owner-password');
+      const ownerSubmitBtn = document.getElementById('owner-submit');
+
+      function ownerMessage(text, isError) {
+        ownerResult.replaceChildren();
+        ownerResult.textContent = text;
+        ownerResult.hidden = false;
+        ownerResult.classList.toggle('error', !!isError);
+      }
+
+      function ownerShowResult(data) {
+        ownerResult.replaceChildren();
+        ownerResult.hidden = false;
+        ownerResult.classList.remove('error');
+        const st = (data.status || '').split(':')[0];
+        const status = st === 'OK' ? 'At chain tip'
+          : st === 'KO' ? 'Behind the chain tip'
+          : (data.status || '—');
+        const rows = [
+          ['Address', data.address || '—'],
+          ['Min amount', fmt(data.min_amount) + ' sats'],
+          ['Balance', fmt(data.balance) + ' sats'],
+          ['Unconfirmed', fmt(data.unconfirmed_balance) + ' sats'],
+          ['Status', status],
+          ['Expires', (data.expiry_date || '—').slice(0, 10)],
+        ];
+        const dl = document.createElement('dl');
+        for (const [label, value] of rows) {
+          const dt = document.createElement('dt');
+          dt.textContent = label;
+          const dd = document.createElement('dd');
+          dd.textContent = value;
+          dl.appendChild(dt);
+          dl.appendChild(dd);
+        }
+        ownerResult.appendChild(dl);
+      }
+
+      async function ownerRequest(nonce) {
+        return fetch('/payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            url: weUrl,
+            chain: weChain,
+            sig_version: 2,
+            signature: '',
+            password: ownerPassword.value,
+            nonce: nonce,
+          }),
+        });
+      }
+
+      async function ownerSubmit() {
+        if (!weUrl) {
+          ownerMessage('Server data is still loading — retry in a moment.', true);
+          return;
+        }
+        if (!ownerPassword.value) {
+          ownerMessage('Enter the executor password.', true);
+          return;
+        }
+        ownerResult.hidden = true;
+        ownerSubmitBtn.disabled = true;
+        try {
+          // Once the server tells us its clock (on a `400 invalid nonce`), keep
+          // using that offset. Otherwise a skewed local clock would make the
+          // next `409` retry send another future nonce and oscillate forever.
+          let clockOffset = 0;
+          const serverNow = () => Date.now() + clockOffset;
+          let nonce = serverNow();
+          // A fresh request wins the per-(host, chain) counter; on a collision
+          // the server tells us the value to beat, so a couple of retries make
+          // concurrent owners converge without any persistent client state.
+          for (let attempt = 0; attempt < 4; attempt++) {
+            let response;
+            try {
+              response = await ownerRequest(nonce);
+            } catch (err) {
+              ownerMessage('Network error: ' + err.message, true);
+              return;
+            }
+            if (response.ok) {
+              ownerShowResult(await response.json());
+              return;
+            }
+            const status = response.status;
+            let body = null;
+            try { body = await response.json(); } catch (err) { /* plain-text error */ }
+            if (status === 409 && body && typeof body.nonce === 'number') {
+              nonce = Math.max(serverNow(), body.nonce + 1);
+              continue;
+            }
+            if (status === 400 && body && body.error === 'invalid nonce'
+                && typeof body.nonce === 'number') {
+              clockOffset = body.nonce - Date.now();  // remember the server clock
+              nonce = body.nonce;
+              continue;
+            }
+            if (status === 401) { ownerMessage('Password not accepted', true); return; }
+            if (status === 404) { ownerMessage('No payment address registered', true); return; }
+            if (status === 429) { ownerMessage('Too many requests — retry later', true); return; }
+            ownerMessage('Request failed (HTTP ' + status + ').', true);
+            return;
+          }
+          ownerMessage('Could not synchronise with the server — retry.', true);
+        } finally {
+          ownerSubmitBtn.disabled = false;
+          ownerPassword.value = '';
+        }
+      }
+
+      document.getElementById('owner-open').addEventListener('click', () => {
+        ownerDialog.hidden = !ownerDialog.hidden;
+        if (!ownerDialog.hidden) ownerPassword.focus();
+      });
+      document.getElementById('owner-cancel').addEventListener('click', () => {
+        ownerDialog.hidden = true;
+        ownerPassword.value = '';
+      });
+      ownerSubmitBtn.addEventListener('click', ownerSubmit);
+      ownerPassword.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') ownerSubmit();
+      });
 
       // The price of one period comes from the same aggregated endpoint the list
       // uses. It is resolved before the first render so the expiry card can qualify

@@ -67,6 +67,37 @@ The badge reads `ping_height`, `tip_height`, `tip_fresh` and `blocks_behind`
 from `/weinfodata/{chain}/{id}`, alongside the listing dates, balance, donations,
 WeTime activity and fees.
 
+### Owner Area
+
+The **Owner Area** button opens an inline dialog for the executor's password. It
+is shown only when `/weinfodata/{chain}/{id}` reports `password_set: true` — the
+server never returns the hash itself, only whether one is stored. It posts to
+`POST /payment` with the `url` and `chain` already loaded from that response:
+
+```json
+{ "url": "https://we.example.com", "chain": "bitcoin", "sig_version": 2,
+  "signature": "", "password": "...", "nonce": 1795814355123 }
+```
+
+This endpoint needs **no** signing key and **no** proof of work, so the page does
+not fetch `/pow` or run a PoW worker. The password is only ever sent in this
+request body; it is never stored or shown again, and the input is cleared after
+each submission.
+
+Every POST carries a millisecond `nonce`, unique and increasing per
+`(host, chain)`. On `409 {"error":"stale nonce","nonce":N}` the page retries with
+`max(Date.now(), N + 1)`; on `400 {"error":"invalid nonce","nonce":N}` it adopts
+the server clock from `N` and keeps that offset for later retries, so a skewed
+local clock cannot cause repeated rejections. A few retries cover concurrent
+requests without any client-side counter.
+
+The `#owner-result` panel shows the funding address, minimum listing amount,
+balance and unconfirmed balance, status and expiry. It is independent of the
+public 30-second payment banner: all values are written with `textContent`, so
+no HTML from the response is interpreted. Errors are mapped to readable
+messages: `401` "Password not accepted", `404` "No payment address registered",
+`429` "Too many requests — retry later".
+
 ## Related documentation
 
 The server-side behaviour, the API and the business rules live in the
