@@ -253,8 +253,18 @@ footer a{color:var(--accent);text-decoration:none}
       // makes the expiry card avoid promising a continuation it cannot verify.
       let minPeriod = 0;
       // Identity of the loaded executor, reused by the Owner password request so
-      // it does not have to parse the path or guess a canonical URL.
-      let weUrl = '', weChain = '';
+      // it does not have to parse the path or guess a canonical URL. The protocol
+      // version follows the URL family: the service validates the pair before it
+      // even looks at the password, and an onion URL requires version 4.
+      let weUrl = '', weChain = '', weSigVersion = 2;
+
+      function sigVersionForUrl(url) {
+        try {
+          return new URL(url).hostname.replace(/\.$/, '').toLowerCase().endsWith('.onion') ? 4 : 2;
+        } catch (err) {
+          return 2;
+        }
+      }
 
       const fmt = n => (n != null ? Number(n).toLocaleString('en-US') : '—');
       const pad = n => String(n).padStart(2, '0');
@@ -357,6 +367,7 @@ footer a{color:var(--accent);text-decoration:none}
         fetchDataAndPopulateTable('/weinfodata/'+chain+"/"+we_id, new URLSearchParams(),(data) => {
           weUrl = data.url || '';
           weChain = data.chain || chain;
+          weSigVersion = sigVersionForUrl(weUrl);
           // The server reports only a boolean, never the stored hash. Without a
           // password there is nothing the Owner Area can authenticate, so keep
           // the whole section hidden.
@@ -439,7 +450,9 @@ footer a{color:var(--accent);text-decoration:none}
 
       // Owner payment info. The operator proves ownership with the executor's
       // password instead of a signing key, so /payment needs no PoW and no key.
-      // Everything below renders into #owner-result and never touches the public
+      // Password auth skips the protocol-level check, but the URL family still
+      // has to match sig_version (weSigVersion above). Everything below renders
+      // into #owner-result and never touches the public
       // 30-second payment banner above. Dynamic values use textContent, so no
       // HTML from the response is ever interpreted.
       const ownerDialog = document.getElementById('owner-dialog');
@@ -489,7 +502,7 @@ footer a{color:var(--accent);text-decoration:none}
           body: JSON.stringify({
             url: weUrl,
             chain: weChain,
-            sig_version: 2,
+            sig_version: weSigVersion,
             signature: '',
             password: ownerPassword.value,
             nonce: nonce,
